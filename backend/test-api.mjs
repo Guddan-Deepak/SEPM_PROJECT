@@ -362,6 +362,162 @@ async function runTests() {
     assert(false, "Delete Story exception", err.message);
   }
 
+  console.log("\nTest Suite: New Features (Search, Notifications, Add Member, PDF Export)");
+
+  // 21a. Search Users
+  try {
+    const res = await fetch(`${BASE_URL}/user/search?q=${encodeURIComponent(user2Data.username)}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    const data = await res.json();
+    const found = data.data?.some((u) => u.username === user2Data.username);
+    assert(res.status === 200 && found, "Search Users by username", JSON.stringify(data));
+  } catch (err) {
+    assert(false, "Search Users exception", err.message);
+  }
+
+  // 21b. Global Story Search (post a new story first)
+  let pdfStoryId = "";
+  try {
+    const postRes = await fetch(`${BASE_URL}/private-group/${createdGroupId}/stories`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token1}`,
+      },
+      body: JSON.stringify({
+        contentType: "text",
+        title: "Mountain Trip",
+        text: "Unforgettable sunrise over the peaks.",
+        memoryDate: "2026-08-12",
+      }),
+    });
+    const postData = await postRes.json();
+    pdfStoryId = postData.data?._id;
+    assert(postRes.status === 201 && Boolean(pdfStoryId), "Post Story for Search/PDF/Notification", JSON.stringify(postData));
+
+    const searchRes = await fetch(`${BASE_URL}/private-group/stories/search?q=Mountain`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token2}` },
+    });
+    const searchData = await searchRes.json();
+    const found = searchData.data?.stories?.some((s) => s._id === pdfStoryId);
+    assert(searchRes.status === 200 && found, "Global Story Search Across Circles", JSON.stringify(searchData));
+  } catch (err) {
+    assert(false, "Global Story Search exception", err.message);
+  }
+
+  // 21c. User 2 Notifications (received new_story notification)
+  try {
+    const notifRes = await fetch(`${BASE_URL}/notifications`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token2}` },
+    });
+    const notifData = await notifRes.json();
+    const hasStoryNotif = notifData.data?.notifications?.some((n) => n.type === "new_story" && n.storyId === pdfStoryId);
+    assert(notifRes.status === 200 && hasStoryNotif, "Receive New Story Notification", JSON.stringify(notifData));
+
+    const readAllRes = await fetch(`${BASE_URL}/notifications/read-all`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token2}` },
+    });
+    const readAllData = await readAllRes.json();
+    assert(readAllRes.status === 200 && readAllData.data?.unreadCount === 0, "Mark All Notifications Read", JSON.stringify(readAllData));
+  } catch (err) {
+    assert(false, "Notifications exception", err.message);
+  }
+
+  // 21d. Export Stories as PDF (Puppeteer)
+  try {
+    const pdfRes = await fetch(`${BASE_URL}/private-group/${createdGroupId}/stories/export-pdf`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    const buf = Buffer.from(await pdfRes.arrayBuffer());
+    assert(
+      pdfRes.status === 200 && pdfRes.headers.get("content-type")?.includes("application/pdf") && buf.subarray(0, 5).toString() === "%PDF-",
+      "Export Stories as PDF via Puppeteer",
+      `Status: ${pdfRes.status}, Bytes: ${buf.length}`
+    );
+  } catch (err) {
+    assert(false, "Export PDF exception", err.message);
+  }
+
+  // 21e. Remove Member & Direct Add Member
+  try {
+    const remRes = await fetch(`${BASE_URL}/private-group/${createdGroupId}/members`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token1}`,
+      },
+      body: JSON.stringify({ memberId: user2Id }),
+    });
+    assert(remRes.status === 200, "Owner Removes Member", `Status: ${remRes.status}`);
+
+    const addRes = await fetch(`${BASE_URL}/private-group/${createdGroupId}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token1}`,
+      },
+      body: JSON.stringify({ identifier: user2Data.username, mode: "direct" }),
+    });
+    const addData = await addRes.json();
+    assert(addRes.status === 200 && addData.data?.mode === "direct", "Owner Directly Adds Member by Username", JSON.stringify(addData));
+  } catch (err) {
+    assert(false, "Remove/Add Member exception", err.message);
+  }
+
+  // 21f. Remove Member, Invite via Notification, and Accept Invite
+  try {
+    await fetch(`${BASE_URL}/private-group/${createdGroupId}/members`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token1}`,
+      },
+      body: JSON.stringify({ memberId: user2Id }),
+    });
+
+    const invRes = await fetch(`${BASE_URL}/private-group/${createdGroupId}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token1}`,
+      },
+      body: JSON.stringify({ identifier: user2Data.email, mode: "invite" }),
+    });
+    const invData = await invRes.json();
+    assert(invRes.status === 200 && invData.data?.mode === "invite", "Owner Sends Circle Invite Notification", JSON.stringify(invData));
+
+    const notifRes = await fetch(`${BASE_URL}/notifications`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token2}` },
+    });
+    const notifData = await notifRes.json();
+    const inviteNotif = notifData.data?.notifications?.find(
+      (n) => n.type === "circle_invite" && n.inviteStatus === "pending"
+    );
+    assert(Boolean(inviteNotif), "User 2 Receives Pending Circle Invite", JSON.stringify(notifData));
+
+    if (inviteNotif) {
+      const accRes = await fetch(`${BASE_URL}/notifications/${inviteNotif._id}/respond`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token2}`,
+        },
+        body: JSON.stringify({ action: "accept" }),
+      });
+      const accData = await accRes.json();
+      assert(accRes.status === 200 && accData.data?.groupId === createdGroupId, "User 2 Accepts Circle Invite", JSON.stringify(accData));
+    }
+  } catch (err) {
+    assert(false, "Circle Invite & Accept exception", err.message);
+  }
+
   console.log("\nTest Suite: Member Departure & Group Cleanup");
 
   // 22. User 2 Leaves Group

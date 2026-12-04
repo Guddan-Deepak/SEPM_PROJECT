@@ -14,7 +14,7 @@ api.interceptors.response.use(
   async (err) => {
     const original = err.config;
     const isAuthCall = original?.url?.includes("/user/login") || original?.url?.includes("/user/refresh-token");
-    if (err.response?.status === 401 && !original._retry && !isAuthCall) {
+    if (err.response?.status === 401 && !original?._retry && !isAuthCall) {
       original._retry = true;
       try {
         const stored = getAuthData();
@@ -24,11 +24,14 @@ api.interceptors.response.use(
           { withCredentials: true }
         );
         const { user, accessToken, refreshToken } = res.data.data;
-        saveAuthData({ user, accessToken, refreshToken });
+        const updated = { user, accessToken, refreshToken };
+        saveAuthData(updated);
+        window.dispatchEvent(new CustomEvent("frameit:auth-updated", { detail: updated }));
         original.headers.Authorization = `Bearer ${accessToken}`;
         return api(original);
       } catch {
         clearAuthData();
+        window.dispatchEvent(new CustomEvent("frameit:auth-updated", { detail: null }));
         window.location.href = "/auth";
       }
     }

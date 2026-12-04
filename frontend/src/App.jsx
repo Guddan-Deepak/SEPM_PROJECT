@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Outlet, Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "./utils/authContext";
 import api from "./utils/axios";
+import NotificationBell from "./components/Notifications/NotificationBell";
+import GlobalSearchModal from "./components/PrivateGroup/GlobalSearchModal";
 
 export function Protected({ children }) {
   const { isAuthenticated, ready } = useAuth();
@@ -71,6 +74,7 @@ export function PublicNavbar() {
 export default function App() {
   const { isAuthenticated, auth, logout } = useAuth();
   const navigate = useNavigate();
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
 
   const handleLogout = async () => {
     try { await api.post("/user/logout"); } catch { /* token may already be invalid */ }
@@ -78,8 +82,12 @@ export default function App() {
     navigate("/auth");
   };
 
+  const userId = auth?.user?.user_id || auth?.user?._id;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "var(--bg-primary)" }}>
+      {showGlobalSearch && <GlobalSearchModal onClose={() => setShowGlobalSearch(false)} />}
+
       {/* Dashboard header */}
       <header style={{
         padding: "0 24px", height: 56,
@@ -88,32 +96,62 @@ export default function App() {
         backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
         borderBottom: "1px solid var(--border-subtle)",
         flexShrink: 0,
+        position: "relative",
+        zIndex: 30,
       }}>
         <Link to="/private-group" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="gradient-text" style={{ fontSize: "1.2rem", fontWeight: 900 }}>FrameIT</span>
         </Link>
 
         {isAuthenticated && (
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              onClick={() => setShowGlobalSearch(true)}
+              className="btn-secondary text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5"
+              title="Search stories across all circles"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <span className="hidden sm:inline">Search All</span>
+            </button>
+
             <Link to="/" style={{ fontSize: "0.8rem", fontWeight: 500, color: "var(--text-muted)", transition: "color 0.2s" }}
               onMouseEnter={(e) => e.target.style.color = "var(--text-primary)"}
               onMouseLeave={(e) => e.target.style.color = "var(--text-muted)"}
             >Home</Link>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {/* Avatar */}
-              <div style={{
-                width: 32, height: 32, borderRadius: "50%",
-                background: "linear-gradient(135deg, var(--accent), var(--accent-pink))",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: "0.75rem", fontWeight: 700, color: "white",
-              }}>
-                {auth?.user?.fullname?.charAt(0)?.toUpperCase() || "?"}
-              </div>
-              <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-primary)" }}>
+            <NotificationBell />
+
+            <Link
+              to={userId ? `/user/${userId}` : "/private-group"}
+              style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}
+              title="View your profile"
+            >
+              {auth?.user?.profilePhoto ? (
+                <img
+                  src={auth.user.profilePhoto}
+                  alt={auth?.user?.fullname || "Profile"}
+                  style={{
+                    width: 32, height: 32, borderRadius: "50%", objectFit: "cover",
+                    border: "2px solid var(--border-accent)",
+                  }}
+                />
+              ) : (
+                <div style={{
+                  width: 32, height: 32, borderRadius: "50%",
+                  background: "linear-gradient(135deg, var(--accent), var(--accent-pink))",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: "0.75rem", fontWeight: 700, color: "white",
+                }}>
+                  {auth?.user?.fullname?.charAt(0)?.toUpperCase() || "?"}
+                </div>
+              )}
+              <span className="hidden sm:inline" style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-primary)" }}>
                 {auth?.user?.fullname}
               </span>
-            </div>
+            </Link>
 
             <button
               onClick={handleLogout}

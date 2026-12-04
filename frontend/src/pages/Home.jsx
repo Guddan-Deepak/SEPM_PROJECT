@@ -111,7 +111,7 @@ export default function Home() {
             className="animate-fade-in-up"
             style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 16, opacity: 0, animationDelay: "0.5s" }}
           >
-            <Link to="/auth" className="btn-primary" style={{ fontSize: "1rem", padding: "14px 32px", borderRadius: 16, gap: 8 }}>
+            <Link to="/auth?mode=register" className="btn-primary" style={{ fontSize: "1rem", padding: "14px 32px", borderRadius: 16, gap: 8 }}>
               Get Started Free
               <svg style={{ width: 18, height: 18 }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -196,7 +196,7 @@ export default function Home() {
             <p style={{ color: "var(--text-secondary)", marginBottom: 28, fontSize: "0.95rem" }}>
               Join thousands of families preserving their most precious moments.
             </p>
-            <Link to="/auth" className="btn-primary" style={{ fontSize: "1rem", padding: "14px 36px", borderRadius: 16, gap: 8 }}>
+            <Link to="/auth?mode=register" className="btn-primary" style={{ fontSize: "1rem", padding: "14px 36px", borderRadius: 16, gap: 8 }}>
               Create Your Circle
               <svg style={{ width: 18, height: 18 }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />

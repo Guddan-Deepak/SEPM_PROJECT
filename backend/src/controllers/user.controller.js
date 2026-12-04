@@ -100,3 +100,20 @@ export const getUserProfile = asyncHandler(async (req, res) => {
   if (!user) throw new ApiError(404, "User not found");
   return res.json(new ApiResponse(200, user, "User profile fetched"));
 });
+
+export const searchUsers = asyncHandler(async (req, res) => {
+  const q = normalizeUserInput(req.query.q).toLowerCase();
+  if (!q || q.length < 2) {
+    return res.json(new ApiResponse(200, [], "Query too short"));
+  }
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = new RegExp(escaped, "i");
+  const users = await User.find({
+    _id: { $ne: req.user._id },
+    $or: [{ username: rx }, { fullname: rx }, { email: q }],
+  })
+    .select("fullname username profilePhoto")
+    .limit(8);
+
+  return res.json(new ApiResponse(200, users, "Users fetched"));
+});

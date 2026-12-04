@@ -10,16 +10,19 @@ router.post("/create", c.createPrivateGroup);
 router.post("/join", c.joinPrivateGroup);
 router.post("/search", c.searchPrivateGroups);
 router.get("/my", c.getMyPrivateGroups);
+router.get("/stories/search", c.searchAllMyStories);
 
 router.get("/:groupId", c.getGroupDetails);
 router.patch("/:groupId", c.updatePrivateGroup);
 router.delete("/:groupId", c.deletePrivateGroup);
 
+router.post("/:groupId/members", c.addMember);
 router.delete("/:groupId/members", c.removeMember);
 router.delete("/:groupId/members/me", c.leavePrivateGroup);
 
 router.post("/:groupId/stories", upload.single("file"), c.addGroupStory);
 router.get("/:groupId/stories", c.getGroupStories);
+router.get("/:groupId/stories/export-pdf", c.exportGroupStoriesPdf);
 router.delete("/:groupId/stories/:storyId", c.removeGroupStory);
 
 export default router;
